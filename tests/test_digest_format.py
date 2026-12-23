@@ -1,35 +1,3 @@
-from digest import _LABELLED_SECTIONS, _bold_bullet_labels
-
-
-def test_bolds_plain_labels_in_new_sections():
-    text = (
-        "## Capital Markets Lens\n\n"
-        "Stocks were mixed.\n\n"
-        "- Cloud and software vendors: Demand holds up.\n\n"
-        "## Skills Gap: What to Learn\n\n"
-        "- Designing audit logs that resist tampering: Security teams should learn this. "
-        "*Start by:* Reviewing logging features.\n"
-    )
-    out = _bold_bullet_labels(text)
-    assert "- **Cloud and software vendors:** Demand holds up." in out
-    assert "- **Designing audit logs that resist tampering:** Security teams" in out
-    assert "*Start by:* Reviewing" in out  # inline italic label left alone
-
-
-def test_leaves_already_bold_labels_alone():
-    text = "## Capital Markets Lens\n\n- **Chip makers:** Up today.\n"
-    assert _bold_bullet_labels(text) == text
-
-
-def test_only_touches_labelled_sections():
-    text = "## On Our Radar This Week\n\n- Watch this: something.\n"
-    assert _bold_bullet_labels(text) == text
-
-
-def test_skills_gap_stays_a_labelled_section():
-    assert "## Skills Gap: What to Learn" in _LABELLED_SECTIONS
-
-
 def test_prompt_has_numbers_section_before_big_picture():
     from digest import DIGEST_PROMPT
     from tracker import NUMBERS_SECTION
@@ -41,13 +9,13 @@ def test_prompt_has_numbers_section_before_big_picture():
 def test_drops_unfilled_numbers_section_with_header():
     from digest import _drop_bad_numbers_section
     text = (
-        "## Skills Gap: What to Learn\n\n- **Skill:** text\n\n"
+        "## China AI Watch\n\n- **Lab:** text\n\n"
         "## The Numbers Behind the News\nNo headline numbers worth unpacking today.\n\n"
         "## The Big Picture\n\nSummary.\n"
     )
     out = _drop_bad_numbers_section(text)
     assert "Numbers Behind" not in out
-    assert "## Skills Gap" in out and "## The Big Picture\n\nSummary." in out
+    assert "## China AI Watch" in out and "## The Big Picture\n\nSummary." in out
 
 
 def test_keeps_filled_numbers_section():
@@ -81,3 +49,27 @@ def test_keeps_numbers_section_that_reuses_quoted_figure():
         "## The Big Picture\n\nSummary.\n"
     )
     assert _drop_bad_numbers_section(text) == text
+
+
+def test_removed_sections_are_gone_from_the_prompt():
+    from digest import DIGEST_PROMPT
+    for gone in ("Capital Markets", "Skills Gap", "market data", "stock", "Frontier Voices"):
+        assert gone not in DIGEST_PROMPT
+
+
+def test_generate_digest_fills_in_the_reviewed_probability_text(monkeypatch):
+    from types import SimpleNamespace as NS
+    import digest
+    from probability import CONCEPTS
+    sent = {}
+    reply = ("## China AI Watch\n\nx\n\n## Probability in Practice\n\n**In today's news:** It fits.\n\n"
+             "## The Big Picture\n\nEnd.")
+
+    def fake(client, **kw):
+        sent["prompt"] = kw["messages"][0]["content"]
+        return NS(choices=[NS(message=NS(content=reply))])
+
+    monkeypatch.setattr(digest, "generate_content_with_retry", fake)
+    out = digest.generate_digest([], "key", concept=CONCEPTS[1])
+    assert CONCEPTS[1].name in sent["prompt"] and CONCEPTS[1].real_world in out
+    assert out.index("China AI Watch") < out.index("It fits.") < out.index("The Big Picture")

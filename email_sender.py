@@ -81,6 +81,10 @@ body {
     color: #1a1a1a;
 }
 
+/* ── Tables written in the digest itself ──────── */
+.data-table th { background-color: #0d1b2a; color: #ffffff; font-size: 8pt; text-align: left; padding: 5px 5px 2px 5px; }
+.data-table td { font-size: 8.5pt; line-height: 1.3; text-align: left; vertical-align: top; padding: 4px 5px 2px 5px; border-bottom: 0.5px solid #c9d6df; }
+
 /* ── Branded header ───────────────────────────── */
 .header-table { width: 100%; border-bottom: 2.5px solid #0099cc; padding-bottom: 10px; margin-bottom: 24px; }
 .logo-cell { width: 220px; vertical-align: middle; }
@@ -228,8 +232,24 @@ def _stamp_metadata(pdf_path: Path, title: str) -> None:
         writer.write(f)
 
 
+def _body_html(md_text: str) -> str:
+    html = markdown.markdown(_normalise_lists(md_text), extensions=["extra", "smarty"])
+    return re.sub(r"(?s)<table>.*?</table>", lambda m: _size_columns(m.group(0)), html)
+
+
+def _size_columns(table: str) -> str:
+    """Give every column an explicit width, in proportion to its longest text.
+    Left to size columns itself, xhtml2pdf can crash and lose the whole PDF."""
+    rows = [re.findall(r"(?s)<t[hd][^>]*>(.*?)</t[hd]>", row) for row in table.split("</tr>")]
+    texts = [[len(re.sub(r"<[^>]+>", "", cell)) for cell in row] for row in rows if row]
+    longest = [min(max(column), 32) + 4 for column in zip(*texts)]
+    widths = iter([f"{100 * n / sum(longest):.0f}%" for n in longest] * len(texts))
+    table = re.sub(r"<(t[hd])\b", lambda m: f'<{m.group(1)} width="{next(widths)}"', table)
+    return table.replace("<table>", '<table class="data-table" width="100%" cellspacing="0">')
+
+
 def md_to_pdf(md_text: str, output_path: Path, date_label: str = "", report_type: str = "Daily Intelligence Report") -> bool:
-    body_html = markdown.markdown(_normalise_lists(md_text), extensions=["extra", "smarty"])
+    body_html = _body_html(md_text)
     body_html = _embed_attribution(body_html, f'<p class="attr">{_attribution_text()}</p>')
     meta = f"{date_label}&nbsp;&nbsp;|&nbsp;&nbsp;{report_type}" if date_label else report_type
     footer = (

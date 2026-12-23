@@ -31,7 +31,10 @@ def test_renders_with_link_source_and_date_from_the_item():
     assert out.startswith("## Breach Watch\n\n### Diet app leaks user data")
     assert "[Full report at DataBreaches.net](https://example.com/yazio)" in out and "evil" not in out
     assert "DataBreaches.net" in out and "Dec 22, 2026" in out
-    assert bw.STATUS_TEXT["confirmed"] in out
+    # one row each, not run together on a line that wraps badly in the PDF
+    assert (f"\n\n**Status:** {bw.STATUS_TEXT['confirmed']}\n\n**Source:** DataBreaches.net"
+            "\n\n**Published:** Dec 22, 2026\n\n") in out
+    assert "**What to do:** Turn on two-step login." in out
 
 
 def test_drops_invented_or_altered_figures():
@@ -88,7 +91,8 @@ def test_recent_incidents_reads_only_this_section_on_previous_days(tmp_path):
     def save(day, name):
         (tmp_path / f"digest_{day:%Y%m%d}_1000.md").write_text(
             f"## Top Stories\n\n### Other\n\nhttps://example.com/other\n\n## Breach Watch\n\n"
-            f"### {name}\n\n**Read more:** [Full report at X](https://example.com/{name})\n\n## Next\n\n### No\n",
+            f"### {name}\n\n**Read more:** [Full report at X](https://example.com/{name})\n\n---\n\n"
+            f"{bw.TABLE_HEADING}\n\n[List](https://example.com/list)\n\n## Next\n\n### No\n",
             encoding="utf-8")
     today = date.today()
     save(today, "today"); save(today - timedelta(days=1), "recent"); save(today - timedelta(days=20), "old")
@@ -143,16 +147,21 @@ def test_run_digest_adds_section_and_survives_its_failure(monkeypatch, tmp_path)
     item = {"title": "t", "source": "s", "url": "https://example.com/t", "summary": "", "score": 1}
     monkeypatch.setattr(rd, "fetch_all", lambda: [item])
     monkeypatch.setattr(rd, "rank_items", lambda items, key: items)
-    monkeypatch.setattr(rd, "fetch_market_data", lambda: [])
     monkeypatch.setattr(rd, "generate_digest", lambda *a, **k: "## Top Stories\n\n### A\n\n## Also Worth Knowing\n")
     monkeypatch.setattr(rd, "send_windows_notification", lambda *a: None)
     monkeypatch.setattr(rd, "is_friday", lambda: False)
+    monkeypatch.setattr(rd, "record_concept", lambda text: None)
     saved = []
     monkeypatch.setattr(rd, "save_digest", lambda text: saved.append(text) or "x.md")
 
     monkeypatch.setattr(rd, "generate_breach_watch", lambda key: "## Breach Watch\n\n### B\n")
+    monkeypatch.setattr(rd, "generate_asia_table", lambda: "### Asia table\n")
     rd.main()
     monkeypatch.setattr(rd, "generate_breach_watch", lambda key: 1 / 0)
     rd.main()
     assert saved[0].startswith("## Breach Watch") and "## Also Worth Knowing" in saved[0]
-    assert "## Breach Watch" not in saved[1] and "## Top Stories" in saved[1]
+    assert saved[0].index("### B") < saved[0].index("### Asia table") < saved[0].index("## Top Stories")
+    assert saved[1].startswith("## Breach Watch\n\n### Asia table")  # the table doesn't need an incident
+    monkeypatch.setattr(rd, "generate_asia_table", lambda: 1 / 0)
+    rd.main()
+    assert saved[2].startswith("## Top Stories")

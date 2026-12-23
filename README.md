@@ -87,13 +87,14 @@ Keep retry budgets within the scheduled task's 10-minute `ExecutionTimeLimit` (`
 ## Project layout
 
 - `run_digest.py` — main entry point orchestrating a full run
-- `sources/` — fetchers for arXiv, TMLR, lab blogs, community sources, and market data
+- `sources/` — fetchers for arXiv, TMLR, lab blogs, and community sources
 - `ranker.py` — scores fetched items with Grok
 - `digest.py` — generates the daily markdown digest
 - `breach_watch.py` — adds 1–2 recent data leaks or hacks at the top of the digest (skipped if none pass its source checks)
+- `asia_breaches.py` — counts recent breaches per Asian market from the Breach Vectors dataset (CC BY-SA 4.0) for the table that closes Breach Watch on Mondays
+- `probability.py` — reviewed explanations for the daily Probability in Practice section
 - `weekly_rollup.py` — generates the Friday strategic rollup
 - `tracker.py` — seen-URL tracking, snapshots, discipline/trend deltas
-- `frontier_voices.py` — tags items from OpenAI/Google/Meta-alum founders
 - `email_sender.py` — renders and sends digest/rollup emails
 - `notify.py` — saves digests and sends Windows notifications
 - `retention.py` — prunes old files from `output/`

@@ -19,17 +19,17 @@ else:
 
 from logging_setup import setup_logging
 from sources.fetchers import fetch_all
-from sources.market_data import fetch_market_data, format_market_context
 from ranker import rank_items
 from digest import generate_digest
-from breach_watch import generate_breach_watch, insert_section
+from probability import record_concept
+from asia_breaches import generate_asia_table
+from breach_watch import add_table, generate_breach_watch, insert_section
 from tracker import (
     save_snapshot, save_seen_urls, load_yesterday, load_seen_urls,
     discipline_tally, trend_delta,
-    format_tally_text, format_delta_text, format_china_context, format_frontier_context,
+    format_tally_text, format_delta_text, format_china_context,
     recent_number_concepts, format_recent_concepts,
 )
-from frontier_voices import tag_frontier_voices
 from notify import save_digest, send_windows_notification
 from weekly_rollup import is_friday, generate_weekly_rollup
 from email_sender import send_digest_email, send_rollup_email, send_alert_email
@@ -62,7 +62,6 @@ def main(scheduled: bool = False):
     # ── Fetch ──────────────────────────────────────────────────────────────
     console.print("[bold cyan]AI Digest Agent[/bold cyan] — fetching sources...")
     items = fetch_all()
-    tag_frontier_voices(items)
     console.print(f"\n  Total: [bold]{len(items)}[/bold] items fetched across all sources.")
     logger.info(f"Fetched {len(items)} items across all sources.")
 
@@ -101,17 +100,7 @@ def main(scheduled: bool = False):
     console.print(f"  New today: {len(delta['new'])} | Recurring: {len(delta['recurring'])}")
 
     china_txt = format_china_context(ranked)
-    frontier_txt = format_frontier_context(ranked)
     concepts_txt = format_recent_concepts(recent_number_concepts())
-
-    # ── Market signals ─────────────────────────────────────────────────────
-    console.print("  Fetching market data...")
-    try:
-        market_txt = format_market_context(fetch_market_data())
-    except Exception as e:
-        console.print(f"  [yellow]Market data fetch failed — {e}[/yellow]")
-        logger.warning(f"Market data fetch failed: {e}")
-        market_txt = "Market data unavailable."
 
     # ── Generate digest ────────────────────────────────────────────────────
     console.print("  Generating digest...")
@@ -119,24 +108,33 @@ def main(scheduled: bool = False):
         ranked, api_key,
         discipline_tally=tally_txt,
         trend_delta=delta_txt,
-        market_context=market_txt,
         china_context=china_txt,
-        frontier_context=frontier_txt,
         recent_concepts=concepts_txt,
     )
     logger.info("Digest generated.")
 
     # ── Breach Watch ───────────────────────────────────────────────────────
     console.print("  Checking security incidents...")
+    breach_section = asia_table = ""
     try:
-        digest_text = insert_section(digest_text, generate_breach_watch(api_key))
+        breach_section = generate_breach_watch(api_key)
     except Exception as e:
         # An optional section must never stop the digest going out.
         console.print(f"  [yellow]Breach Watch failed — {e}[/yellow]")
         logger.warning(f"Breach Watch failed: {e}")
+    try:
+        asia_table = generate_asia_table()
+    except Exception as e:
+        console.print(f"  [yellow]Asia breach table failed — {e}[/yellow]")
+        logger.warning(f"Asia breach table failed: {e}")
+    digest_text = insert_section(digest_text, add_table(breach_section, asia_table))
 
     # ── Save ───────────────────────────────────────────────────────────────
     output_file   = save_digest(digest_text)
+    try:
+        record_concept(digest_text)
+    except OSError as e:
+        logger.warning(f"Could not record the probability topic: {e}")
     snapshot_file = save_snapshot(ranked)
     console.print(f"  Digest  → [green]{output_file}[/green]")
     console.print(f"  Snapshot→ [green]{snapshot_file}[/green]\n")

@@ -6,6 +6,7 @@ import re
 from openai import OpenAI
 
 from grok_utils import generate_content_with_retry
+from probability import Concept, insert_probability_section, pick_concept
 from tracker import NUMBERS_SECTION, CONCEPT_LINE
 
 MODEL = "grok-4-fast"
@@ -119,61 +120,21 @@ didn't make the overall top 10):
 - **[Lab or company name]:** [What they did, in plain language.] [Global relevance if any.]
 
 
-## Frontier Voices
+## Probability in Practice
 
-What the founders of the newest frontier AI labs — people who left OpenAI,
-Google, or Meta to start their own — published, shipped, or said today:
-Ilya Sutskever (Safe Superintelligence), Yann LeCun (AMI Labs), Jeff Dean
-(Discovery Loop), Andrew Ng (DeepLearning.AI), Mira Murati (Thinking
-Machines Lab). Plain English — who they are and why their move matters,
-not just what the post says.
-If the data below says none were detected, write: Nothing notable from frontier lab founders today.
+Today's probability idea is "{concept_name}": {concept_idea}
+Write ONLY this one line under the heading; the explanation is added separately:
 
-Use this data (pulled separately from the whole day's ranked items, not
-just the Top Stories above):
-{frontier_context}
-
-- **[Person — Lab name]:** [What they did or said, in plain language.] [Why it matters, given who they are.]
-
-
-## Capital Markets Lens
-
-What today's AI news means for capital markets, for a reader who wants the business angle, not a stock tip.
-
-2–3 plain sentences on what today's price moves and analyst sentiment across major AI-exposed companies suggest about investor confidence in AI right now. Name every stock that moved 2% or more (with the % move) and any upcoming earnings date and connect it to today's AI news if there's a plausible link. If the data looks flat or unremarkable, say so plainly rather than inventing significance.
-
-Then 2–3 bullets interpreting today's Top Stories for investors — which sectors, business models, or kinds of companies they strengthen or threaten (e.g. chipmakers, cloud providers, software vendors, robotics makers), and why. Name companies only when the story clearly involves them. No buy/sell advice.
-
-- **[Sector or company group]:** [What today's news means for it, in one plain sentence.]
-
-Only if the data below is exactly "Market data unavailable.", replace the 2–3 sentences with: Live market data unavailable today. Otherwise never say the data is unavailable.
-
-Use this data:
-{market_context}
-
-
-## Skills Gap: What to Learn
-
-What today's AI news means for people's jobs and skills. Ground every point in today's stories — no generic "learn AI" advice.
-
-1–2 plain sentences on which kinds of work today's news makes more valuable, and which tasks it is starting to automate.
-
-Then 3–5 specific skills worth building now, one bullet each. Prefer role families beyond engineers (product, ops, recruiting/HR, managers, consultants) when the story supports it.
-
-- **[Specific skill — e.g. "Writing clear instructions and test cases for AI coding assistants", not "AI literacy"]:** [Who should learn it (role or profession) and why today's news makes it matter.] *Start by:* [one concrete first step — a free course, tool to try, or small practice project.]
-
-End with exactly one leadership bullet only when today's stories warrant it; otherwise omit it:
-
-- **For leaders hiring this week:** [One concrete screen or interview signal grounded in today's news.]
+**In today's news:** [1–2 plain sentences showing how this idea helps a reader judge ONE specific story above. Name the story in plain words. No digits at all, no new facts. The link must be obvious to a beginner: the story itself must be about this exact idea, not just about AI, testing or risk in general. If you would have to stretch, write NONE; many days will be NONE.]
 
 
 ## The Numbers Behind the News
 
-Pick ONE number or numerical claim from today's material — an accuracy rate, test score, error or failure rate, survey result, forecast, "X times better" claim, or a stock move from the market data — and explain the probability or statistics idea a reader needs to judge it. Plain English, no formulas, no Greek letters.
+Pick ONE number or numerical claim from today's material — an accuracy rate, test score, error or failure rate, survey result, forecast or "X times better" claim — and explain the probability or statistics idea a reader needs to judge it. Plain English, no formulas, no Greek letters.
 
-Look in this order and use the first good number you find: the Top Stories, then Also Worth Knowing and the rest of the source material below, then the market data in Capital Markets Lens (e.g. whether a single day's stock move is meaningful or mostly noise).
+Look in this order and use the first good number you find: the Top Stories, then Also Worth Knowing and the rest of the source material below.
 
-Never do your own calculations and never invent figures: quote only numbers that appear in the source material or market data, and explain the idea in words. The ONLY numbers allowed in this section are the ones quoted in "The number" line. "What it really tells you" and "How to read claims like this" must contain no digits, percentages, thresholds, or rules of thumb with numbers in them — say "a small daily move" or "a big gap", never "under 5%" or "more than 2 points". Pick a concept different from the recently covered ones listed below, unless today's number genuinely needs one of them.
+Never do your own calculations and never invent figures: quote only numbers that appear in the source material, and explain the idea in words. The ONLY numbers allowed in this section are the ones quoted in "The number" line. "What it really tells you" and "How to read claims like this" must contain no digits, percentages, thresholds, or rules of thumb with numbers in them — say "a small daily move" or "a big gap", never "under 5%" or "more than 2 points". Pick a concept different from the recently covered ones listed below, unless today's number genuinely needs one of them.
 
 If none of that material contains a number worth unpacking, write only: No headline numbers worth unpacking today.
 
@@ -198,21 +159,6 @@ Recently covered concepts (avoid repeating):
 Top-ranked items to use as your source material:
 {items_text}
 """
-
-
-# Sections whose bullets are "- Label: text"; the model sometimes drops the
-# bold on these labels even with the rule in the prompt, so it's enforced here.
-_LABELLED_SECTIONS = ("## Capital Markets Lens", "## Skills Gap: What to Learn")
-_PLAIN_LABEL = re.compile(r"^- (?!\*\*)([^:*\n]{2,120}):\s+", re.M)
-
-
-def _bold_bullet_labels(text: str) -> str:
-    """Bold unbolded '- Label: text' bullets inside _LABELLED_SECTIONS."""
-    parts = re.split(r"(?m)^(?=## )", text)
-    return "".join(
-        _PLAIN_LABEL.sub(r"- **\1:** ", part) if part.startswith(_LABELLED_SECTIONS) else part
-        for part in parts
-    )
 
 
 _NUMBER_LINE = re.compile(r"^\*{0,2}The number:\*{0,2}(.*)$", re.M)
@@ -252,12 +198,12 @@ def generate_digest(
     top_n: int = 15,
     discipline_tally: str = "",
     trend_delta: str = "",
-    market_context: str = "",
+    concept: Concept | None = None,
     china_context: str = "",
-    frontier_context: str = "",
     recent_concepts: str = "",
 ) -> str:
     """Generate a markdown digest from the top N ranked items."""
+    concept = concept or pick_concept()
     client = OpenAI(api_key=api_key, base_url="https://api.x.ai/v1")
 
     top = ranked_items[:top_n]
@@ -275,15 +221,16 @@ def generate_digest(
         items_text=items_text,
         discipline_tally=discipline_tally or "No tally available.",
         trend_delta=trend_delta or "No prior day data available (first run).",
-        market_context=market_context or "Market data unavailable.",
+        concept_name=concept.name,
+        concept_idea=concept.idea,
         china_context=china_context or "No Chinese lab or robotics items detected today.",
-        frontier_context=frontier_context or "No frontier-lab-founder items detected today.",
-        recent_concepts=recent_concepts or "None yet.",
+        # Today's probability idea is explained right above the Numbers section.
+        recent_concepts=", ".join(filter(None, (concept.name, recent_concepts))),
     )
     response = generate_content_with_retry(
         client,
         model=MODEL,
         messages=[{"role": "user", "content": prompt}],
     )
-    text = _bold_bullet_labels(response.choices[0].message.content.strip())
+    text = insert_probability_section(response.choices[0].message.content.strip(), concept)
     return _drop_bad_numbers_section(text)
