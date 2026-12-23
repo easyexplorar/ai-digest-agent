@@ -127,7 +127,10 @@ def test_names_every_outlet_but_links_the_main_report():
 def test_run_digest_adds_section_and_survives_its_failure(monkeypatch, tmp_path):
     # run_digest re-wraps stdout/stderr on import, which would close pytest's
     # own streams, and opens the log file; give it throwaway ones instead.
+    # It also loads .env, whose real settings would leak into other tests.
+    import dotenv
     import logging_setup
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
     monkeypatch.setattr(logging_setup, "setup_logging", lambda: logging.getLogger("test_run_digest"))
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="utf-8"))
     monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(io.BytesIO(), encoding="utf-8"))
