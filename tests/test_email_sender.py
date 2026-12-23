@@ -244,3 +244,11 @@ def test_gives_up_after_exhausting_connect_attempts(flaky_smtp):
                     connect_attempts=3, connect_retry_delay=0)
 
     assert _FlakySMTP.call_count == 3
+
+
+def test_bullets_directly_under_a_label_become_a_real_list():
+    import markdown
+    from email_sender import _normalise_lists
+    out = _normalise_lists("**Fresh:**\n- **A** — one\n- **B** — two\n\n**Next:**\n- C")
+    assert out == "**Fresh:**\n\n- **A** — one\n- **B** — two\n\n**Next:**\n\n- C"
+    assert markdown.markdown(out, extensions=["extra"]).count("<li>") == 3

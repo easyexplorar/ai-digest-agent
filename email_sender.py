@@ -184,7 +184,15 @@ def _normalise_lists(text: str) -> str:
                     lines.append(f'- {part}')
         else:
             lines.append(line)
-    return '\n'.join(lines)
+
+    # Markdown only starts a list after a blank line; without one, bullets
+    # directly under a label run together into a single paragraph.
+    spaced = []
+    for line in lines:
+        if line.startswith('- ') and spaced and spaced[-1].strip() and not spaced[-1].startswith('- '):
+            spaced.append('')
+        spaced.append(line)
+    return '\n'.join(spaced)
 
 
 def _embed_attribution(body_html: str, attr_html: str) -> str:
