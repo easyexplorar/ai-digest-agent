@@ -22,6 +22,7 @@ from sources.fetchers import fetch_all
 from sources.market_data import fetch_market_data, format_market_context
 from ranker import rank_items
 from digest import generate_digest
+from breach_watch import generate_breach_watch, insert_section
 from tracker import (
     save_snapshot, save_seen_urls, load_yesterday, load_seen_urls,
     discipline_tally, trend_delta,
@@ -124,6 +125,15 @@ def main(scheduled: bool = False):
         recent_concepts=concepts_txt,
     )
     logger.info("Digest generated.")
+
+    # ── Breach Watch ───────────────────────────────────────────────────────
+    console.print("  Checking security incidents...")
+    try:
+        digest_text = insert_section(digest_text, generate_breach_watch(api_key))
+    except Exception as e:
+        # An optional section must never stop the digest going out.
+        console.print(f"  [yellow]Breach Watch failed — {e}[/yellow]")
+        logger.warning(f"Breach Watch failed: {e}")
 
     # ── Save ───────────────────────────────────────────────────────────────
     output_file   = save_digest(digest_text)

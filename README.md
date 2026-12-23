@@ -90,6 +90,7 @@ Keep retry budgets within the scheduled task's 10-minute `ExecutionTimeLimit` (`
 - `sources/` — fetchers for arXiv, TMLR, lab blogs, community sources, and market data
 - `ranker.py` — scores fetched items with Grok
 - `digest.py` — generates the daily markdown digest
+- `breach_watch.py` — adds 1–2 recent data leaks or hacks at the top of the digest (skipped if none pass its source checks)
 - `weekly_rollup.py` — generates the Friday strategic rollup
 - `tracker.py` — seen-URL tracking, snapshots, discipline/trend deltas
 - `frontier_voices.py` — tags items from OpenAI/Google/Meta-alum founders
