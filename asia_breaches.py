@@ -26,7 +26,7 @@ MARKETS = {
 }
 # An entry counts only if one of these outlets reported it.
 TRUSTED_OUTLETS = {
-    "beyondmachines.net", "bleepingcomputer.com", "bloomberg.com", "channelnewsasia.com",
+    "beyondmachines.net", "bloomberg.com", "channelnewsasia.com",
     "cyberscoop.com", "darkreading.com", "databreaches.net", "hongkongfp.com",
     "japantimes.co.jp", "koreaherald.com", "krebsonsecurity.com", "reuters.com", "scmp.com",
     "securityweek.com", "straitstimes.com", "techcrunch.com", "therecord.media", "theregister.com",

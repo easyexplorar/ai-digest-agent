@@ -43,6 +43,12 @@ def test_drops_invented_or_altered_figures():
     assert bw.build_section([incident(action="Reset passwords every 90 days.")], ITEMS) == ""
 
 
+def test_figures_written_in_words_are_dropped():
+    for what in ("Twenty six point five million users hit.", "Over nine thousand files.", "Two hundred thousand hit."):
+        assert bw.build_section([incident(what=what)], ITEMS) == ""
+    assert bw.build_section([incident(what="Millions of users, and thousands of firms, were hit.")], ITEMS)
+
+
 def test_figure_formatting_differences_are_accepted():
     assert bw._figures("1,200 keys, 26.5M users, 5 percent") == bw._figures("1200 keys, 26.5 million, 5%")
 
